@@ -5,7 +5,7 @@ Duración pensada: unos 5 minutos (4 de diapositivas y demo, más preguntas). Si
 **Antes de empezar (checklist):**
 - Hotspot HONOR encendido; gateway y nodo con corriente.
 - Celular del panel: datos móviles APAGADOS, conectado a `Guardian-Tsachila` (clave `rio12345`), abierto `http://192.168.4.1`.
-- Telegram abierto en el chat privado con @guardian_tsachila_bot.
+- Telegram abierto en el grupo «Guardián Tsáchila» (ahí llegan las alertas).
 - Balde con poca agua (verde). Una jarra de agua a mano.
 - No mover el sensor antes del pitch (cada cambio de estado gasta un aviso de la IA).
 - Plan B si algo falla: `http://192.168.4.1/?sim` muestra el panel con datos simulados.
@@ -29,7 +29,12 @@ Duración pensada: unos 5 minutos (4 de diapositivas y demo, más preguntas). Si
 >
 > Además manda un aviso al celular por **Telegram**, escrito por inteligencia artificial en lenguaje sencillo, y tiene un **panel web** que funciona **aunque se caiga el internet**.
 
-## ➜ DEMO (1 min 30 s) — en la diapositiva 3
+## ➜ Diapositiva del QR (15 s) — antes de la demo
+> Escaneen este código y únanse al grupo de Telegram: las alertas que van a ver ahora les llegarán a ustedes en vivo, al mismo tiempo que a la comunidad.
+
+(Dejar unos segundos para que escaneen; las alertas van al grupo «Guardián Tsáchila».)
+
+## ➜ DEMO (1 min 30 s) — con la diapositiva del QR en pantalla
 1. **Verde:** «Ahora el río está tranquilo: luz verde, panel en verde.» (enseñar el panel).
 2. **Echar agua despacio** en el balde: «El agua sube… el sistema calcula el tiempo que queda… pasa a **amarillo**.» Enseñar el mensaje de Telegram que llega: «Este mensaje lo redactó la IA con los datos del sensor.»
 3. **Seguir echando agua:** pasa a **rojo**, suena la alarma.

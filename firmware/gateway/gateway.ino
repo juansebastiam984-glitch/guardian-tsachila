@@ -6,6 +6,8 @@
 #include <WiFiClientSecure.h>
 #include "secrets.h"
 
+// Pines (ver docs/esquema.md)
+const int LED_VERDE = 25, LED_AMARILLO = 26, LED_ROJO = 27, ALARMA = 23;   // ALARMA: base del NPN, nivel alto = suena
 const unsigned long TELEGRAM_CADA_MS = 2000;
 const unsigned long DATO_VIEJO_MS = 5000;    // sin paquetes durante este tiempo = nodo sin señal
 
@@ -49,6 +51,8 @@ void tareaTelegram(void*) {
 }
 
 void setup() {
+  // Lo primero: salidas en bajo. Sin esto el pin de la alarma queda flotando y el transistor puede conducir.
+  for (int p : {LED_VERDE, LED_AMARILLO, LED_ROJO, ALARMA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   Serial.begin(115200);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_STA);
@@ -58,8 +62,22 @@ void setup() {
   xTaskCreatePinnedToCore(tareaTelegram, "telegram", 12288, nullptr, 1, nullptr, 0);
 }
 
+// LED según el estado del último dato; alarma solo en rojo. Sin señal del nodo: todo apagado.
+void actualizarSalidas() {
+  char buf[200];
+  bool vivo = ultimoMs && millis() - ultimoMs < DATO_VIEJO_MS && xQueuePeek(ultimoDato, buf, 0);
+  bool rojo = vivo && strstr(buf, "\"estado\":\"rojo\"");
+  bool amarillo = vivo && strstr(buf, "\"estado\":\"amarillo\"");
+  digitalWrite(LED_ROJO, rojo);
+  digitalWrite(LED_AMARILLO, amarillo);
+  digitalWrite(LED_VERDE, vivo && !rojo && !amarillo);
+  digitalWrite(ALARMA, rojo);
+}
+
 void loop() {
   static unsigned long t = 0;
+  actualizarSalidas();
+  delay(50);
   if (millis() - t < 5000) return;
   t = millis();
   Serial.printf("=== GATEWAY | MAC %s | canal %d | wifi %s | nodo %s ===\n", WiFi.macAddress().c_str(), WiFi.channel(),

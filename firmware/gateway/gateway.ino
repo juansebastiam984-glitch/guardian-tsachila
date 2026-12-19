@@ -1,4 +1,4 @@
-// GATEWAY: recibe el JSON del nodo por ESP-NOW y lo manda a Telegram cada TELEGRAM_CADA_MS.
+// GATEWAY: recibe el JSON del nodo por ESP-NOW (el nodo lo manda a la MAC de esta placa) y lo manda a Telegram cada TELEGRAM_CADA_MS.
 // El envío (HTTPS, lento) va en una tarea en el núcleo 0; el núcleo 1 (loop) nunca espera a Telegram.
 #include <WiFi.h>
 #include <esp_now.h>
@@ -6,7 +6,6 @@
 #include <WiFiClientSecure.h>
 #include "secrets.h"
 
-const int CANAL = 4;                         // mismo canal que el nodo; WiFi.begin lo fuerza en el router
 const unsigned long TELEGRAM_CADA_MS = 2000;
 const unsigned long DATO_VIEJO_MS = 5000;    // sin paquetes durante este tiempo = nodo sin señal
 
@@ -53,7 +52,7 @@ void setup() {
   Serial.begin(115200);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS, CANAL);   // fuerza el canal: varios puntos de acceso comparten el nombre
+  WiFi.begin(WIFI_SSID, WIFI_PASS);   // el canal lo decide el router; el nodo lo busca solo
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW: fallo al iniciar");
   esp_now_register_recv_cb(alRecibir);
   xTaskCreatePinnedToCore(tareaTelegram, "telegram", 12288, nullptr, 1, nullptr, 0);

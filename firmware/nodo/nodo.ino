@@ -1,5 +1,6 @@
 // NODO de campo: mide el nivel con el HC-SR04, calcula velocidad y tiempo restante, y lo manda por ESP-NOW
-// al gateway como el JSON del contrato. No usa Wi-Fi de router: solo el canal fijo CANAL.
+// al gateway como el JSON del contrato. No usa Wi-Fi de router. El canal de radio lo decide el router del
+// gateway y puede cambiar solo, así que el nodo lo BUSCA: si el gateway no confirma, recorre los canales 1-13.
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
@@ -14,10 +15,12 @@ const float NIVEL_CRITICO_CM = 80;   // nivel que activa el peligro
 const float VEL_MIN_CM_MIN   = 0.5;  // por debajo de esto se considera que el agua no sube
 const float AMARILLO_MIN = 30, ROJO_MIN = 10;   // umbrales del contrato
 const int   N_MUESTRAS = 15;         // ventana para la velocidad (1 muestra por segundo)
-const int   CANAL = 4;               // mismo canal en el gateway
 const int   NODO_ID = 1;
 
-const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};   // shortcut: broadcast, sin cifrar
+const uint8_t GATEWAY_MAC[6] = {0xB4, 0xA6, 0x4A, 0x72, 0x41, 0x78};   // cambiar si se cambia la placa del gateway; sin cifrar (shortcut)
+int canal = 1;
+int fallos = 0;
+volatile int envioOk = -1;   // -1 esperando, 1 el gateway confirmó, 0 no llegó
 Muestra ventana[N_MUESTRAS];
 int usadas = 0;
 
@@ -36,18 +39,40 @@ float distanciaCm() {
   return v[n / 2];
 }
 
+void alEnviar(const esp_now_send_info_t*, esp_now_send_status_t estado) { envioOk = estado == ESP_NOW_SEND_SUCCESS; }
+
+// Manda y espera la confirmación del gateway (hasta 100 ms).
+bool enviar(const char* json) {
+  envioOk = -1;
+  if (esp_now_send(GATEWAY_MAC, (const uint8_t*)json, strlen(json)) != ESP_OK) return false;
+  for (int i = 0; i < 100 && envioOk == -1; i++) delay(1);
+  return envioOk == 1;
+}
+
+void usarCanal(int c) { canal = c; esp_wifi_set_channel(canal, WIFI_SECOND_CHAN_NONE); }
+
+// Prueba los canales 1-13 a partir del actual hasta que el gateway confirme.
+bool buscarCanal(const char* json) {
+  for (int i = 0; i < 13; i++) {
+    usarCanal(canal % 13 + 1);
+    if (enviar(json)) return true;
+  }
+  return false;
+}
+
 void presentarse() {
-  Serial.printf("=== NODO | MAC %s | canal %d | sensor TRIG=%d ECHO=%d ===\n", WiFi.macAddress().c_str(), CANAL, TRIG, ECHO);
+  Serial.printf("=== NODO | MAC %s | canal %d | sensor TRIG=%d ECHO=%d ===\n", WiFi.macAddress().c_str(), canal, TRIG, ECHO);
 }
 
 void setup() {
   Serial.begin(115200);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
   WiFi.mode(WIFI_STA); WiFi.disconnect();
-  esp_wifi_set_channel(CANAL, WIFI_SECOND_CHAN_NONE);
+  usarCanal(canal);
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW: fallo al iniciar");
+  esp_now_register_send_cb(alEnviar);
   esp_now_peer_info_t peer = {};
-  memcpy(peer.peer_addr, BROADCAST, 6); peer.channel = CANAL; peer.encrypt = false;
+  memcpy(peer.peer_addr, GATEWAY_MAC, 6); peer.channel = 0; peer.encrypt = false;   // canal 0 = el actual
   esp_now_add_peer(&peer);
   presentarse();
 }
@@ -71,6 +96,7 @@ void loop() {
   char json[160];
   snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f}",
            NODO_ID, nivel, vel < 0 ? 0.0f : vel, eta, estado, d);   // distancia_cm: campo extra (opcional) para calibrar
-  esp_now_send(BROADCAST, (uint8_t*)json, strlen(json));
-  Serial.println(json);
+  if (enviar(json)) fallos = 0;
+  else if (++fallos >= 3) { Serial.println("gateway no responde: buscando canal..."); if (buscarCanal(json)) fallos = 0; }
+  Serial.printf("%s | canal %d | %s\n", json, canal, fallos ? "SIN CONFIRMAR" : "enviado");
 }

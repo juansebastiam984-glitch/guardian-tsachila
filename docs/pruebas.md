@@ -13,6 +13,8 @@
 | Panel web servido por el gateway | `curl http://192.168.100.124/` y captura en Firefox con `?sim` | OK: HTTP 200, 6,5 KB, diseño correcto en pantalla de celular |
 | Panel web: WebSocket con datos reales | Cliente WebSocket (python `websockets`) a `ws://192.168.100.124/ws` | OK: llegan los JSON del nodo cada ~1 s (13:50) |
 | Panel web: estados amarillo/rojo, cuenta regresiva, gráfico, «nodo sin señal» | Pendiente de ver en el navegador con datos reales | Sin probar; el modo `?sim` los recorre en ~2 min |
+| Gateway: varias redes Wi-Fi + link a Telegram al conectar | Gateway reiniciado en `SEIVACLUB1` (13:55) | OK: conecta y manda a Telegram `Panel: http://192.168.100.124 (o http://guardian.local)` (HTTP 200) |
+| Comandos de Telegram (`/help`, `/link`, `/estado`, `/para`, `/sigue`) | Pendiente: escribirle al bot desde el celular | Sin probar |
 | Gateway: LLM | No escrito todavía | — |
 
 ## Cómo se prueba cada cosa

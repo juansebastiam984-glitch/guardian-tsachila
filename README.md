@@ -12,7 +12,7 @@ Esquema de conexiones: [docs/esquema.md](docs/esquema.md). Pruebas: [docs/prueba
 
 ## Cómo correrlo
 - **Nodo:** `arduino-cli compile -u -p /dev/ttyUSB0 -b esp32:esp32:esp32 firmware/nodo` (ajustar `ALTURA_SENSOR_CM` y `NIVEL_CRITICO_CM` en el sitio).
-- **Gateway:** copiar `firmware/gateway/secrets.example.h` a `secrets.h`, rellenarlo y subir `firmware/gateway`.
+- **Gateway:** copiar `firmware/gateway/secrets.example.h` a `secrets.h`, rellenarlo (puede llevar varias redes Wi-Fi: se conecta a la primera que encuentre) y subir `firmware/gateway`. Al conectarse manda el link del panel a Telegram. Comandos del bot: `/help`, `/link`, `/estado`, `/para`, `/sigue`.
 - **Panel web:** editar `web/index.html` y ejecutar `python3 tools/embed_web.py` (lo incrusta en `firmware/gateway/web_index.h`). Se abre en `http://<IP del gateway>/` o, sin internet, conectándose al Wi-Fi `Guardian-Tsachila` y entrando a `http://192.168.4.1`. Sin hardware: añadir `?sim` a la dirección.
 - Librerías (desde GitHub, no del gestor): `ESP32Async/ESPAsyncWebServer` y `ESP32Async/AsyncTCP`.
 - **Prueba del cálculo en el PC:** `g++ -I firmware/nodo tests/calculo_test.cpp -o /tmp/calculo_test && /tmp/calculo_test`

@@ -69,8 +69,8 @@ void loop() {
   const char* estado = estadoDe(eta, AMARILLO_MIN, ROJO_MIN);
 
   char json[160];
-  snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\"}",
-           NODO_ID, nivel, vel < 0 ? 0.0f : vel, eta, estado);
+  snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f}",
+           NODO_ID, nivel, vel < 0 ? 0.0f : vel, eta, estado, d);   // distancia_cm: campo extra (opcional) para calibrar
   esp_now_send(BROADCAST, (uint8_t*)json, strlen(json));
   Serial.println(json);
 }

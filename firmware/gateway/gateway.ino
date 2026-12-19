@@ -8,7 +8,9 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ESPAsyncWebServer.h>
+#include <ArduinoJson.h>
 #include "secrets.h"
+#include "config.h"
 #include "web_index.h"
 
 // Pines (ver docs/esquema.md)
@@ -25,7 +27,7 @@ WiFiMulti wifiMulti;
 QueueHandle_t ultimoDato;                    // largo 1 con overwrite: siempre el JSON más reciente
 volatile unsigned long ultimoMs = 0;
 volatile unsigned long paquetes = 0;         // cuenta de paquetes: el loop los reenvía al panel (no se toca el WebSocket desde el callback)
-volatile bool avisos = true;                 // false tras /para: no manda lecturas automáticas
+volatile bool avisos = false;                // lecturas cada 2 s: apagadas por defecto; /sigue las activa. Los avisos por cambio de estado siempre salen
 
 AsyncWebServer servidor(80);
 AsyncWebSocket ws("/ws");
@@ -65,14 +67,73 @@ int postJson(const char* metodo, const String& cuerpo) {
   return code;
 }
 
-void enviar(const String& texto, const String& chat = TELEGRAM_CHAT_ID) {   // texto sin comillas dobles; "\\n" = salto de línea
-  int code = postJson("sendMessage", "{\"chat_id\":\"" + chat + "\",\"text\":\"" + texto + "\"}");
+int enviar(const String& texto, const String& chat = TELEGRAM_CHAT_ID) {
+  JsonDocument d; d["chat_id"] = chat; d["text"] = texto;   // ArduinoJson escapa comillas y saltos de línea
+  String cuerpo; serializeJson(d, cuerpo);
+  int code = postJson("sendMessage", cuerpo);
   Serial.printf("Telegram %d: %s\n", code, texto.c_str());
+  return code;
 }
 
 String enlacePanel() { return "http://" + WiFi.localIP().toString(); }
 
-const char AYUDA[] = "Comandos:\\n/help - esta lista\\n/link - direccion del panel web\\n/estado - lectura actual\\n/para - dejar de mandar lecturas cada 2 s\\n/sigue - reanudar las lecturas";
+String estadoDeJson(const char* j) {
+  const char* p = strstr(j, "\"estado\":\"");
+  if (!p) return "";
+  p += 10;
+  const char* f = strchr(p, '"');
+  return f ? String(p).substring(0, f - p) : "";
+}
+
+// Mensaje fijo con los mismos datos: se usa si el LLM falla o tarda (el aviso debe salir siempre).
+String plantilla(const char* j) {
+  float nivel = 0, vel = 0;
+  sscanf(j, "{\"nodo\":%*d,\"nivel_cm\":%f,\"velocidad_cm_min\":%f", &nivel, &vel);
+  String e = estadoDeJson(j), n = String(nivel, 0) + " cm";
+  if (e == "rojo") return "🔴 PELIGRO. Nivel alto del río (" + n + "). Alejarse del río y subir a zona alta ahora.";
+  if (e == "amarillo") return "🟡 ATENCIÓN. El río está subiendo (" + n + ", " + String(vel, 1) + " cm/min). Prepárense para evacuar.";
+  return "🟢 Río tranquilo (" + n + "). Sin peligro por ahora.";
+}
+
+// Pide a Groq el aviso en español sencillo. Devuelve "" si algo falla (el llamador usa la plantilla).
+String preguntarLLM(const char* j) {
+  if (!strlen(LLM_API_KEY)) return "";
+  JsonDocument req;
+  req["model"] = LLM_MODELO; req["max_tokens"] = 300; req["reasoning_effort"] = LLM_REASONING;
+  JsonArray m = req["messages"].to<JsonArray>();
+  JsonObject sis = m.add<JsonObject>(); sis["role"] = "system";
+  sis["content"] = "Eres un sistema de alerta de crecidas de ríos para una comunidad rural de Ecuador. Recibes una lectura en JSON: "
+    "nivel_cm, velocidad_cm_min, eta_min (minutos para el nivel crítico; -1 si el agua no sube) y estado (verde, amarillo o rojo). "
+    "Escribe UN solo mensaje en español muy sencillo, de máximo 50 palabras: qué pasa, cuánto tiempo hay (si hay dato) y qué hacer. "
+    "Empieza con una palabra de estado en mayúsculas (TRANQUILO, ATENCIÓN o PELIGRO). Usa solo los datos del JSON: no inventes cifras ni menciones servicios de emergencia. Solo el mensaje.";
+  JsonObject usu = m.add<JsonObject>(); usu["role"] = "user"; usu["content"] = j;
+  String cuerpo; serializeJson(req, cuerpo);
+
+  WiFiClientSecure c; c.setInsecure();   // shortcut: sin validar certificado
+  HTTPClient h; h.setConnectTimeout(LLM_TIMEOUT_MS); h.setTimeout(LLM_TIMEOUT_MS);
+  if (!h.begin(c, LLM_URL)) return "";
+  h.addHeader("Content-Type", "application/json");
+  h.addHeader("Authorization", String("Bearer ") + LLM_API_KEY);
+  unsigned long t0 = millis();
+  int code = h.POST(cuerpo);
+  String resp = code == 200 ? h.getString() : "";
+  h.end();
+  if (resp.isEmpty()) { Serial.printf("LLM: fallo (http %d)\n", code); return ""; }
+  JsonDocument filtro; filtro["choices"][0]["message"]["content"] = true;
+  JsonDocument r;
+  if (deserializeJson(r, resp, DeserializationOption::Filter(filtro))) { Serial.println("LLM: respuesta ilegible"); return ""; }
+  if (!r["choices"][0]["message"]["content"].is<const char*>()) { Serial.println("LLM: sin contenido"); return ""; }
+  String t = r["choices"][0]["message"]["content"].as<String>(); t.trim();
+  Serial.printf("LLM: %lu ms\n", millis() - t0);
+  return t;
+}
+
+String avisoPara(const char* j) {
+  String t = preguntarLLM(j);
+  return t.length() > 10 ? t : plantilla(j);
+}
+
+const char AYUDA[] = "Comandos:\n/help - esta lista\n/link - direccion del panel web\n/estado - lectura actual\n/aviso - aviso redactado por la IA con la lectura actual\n/sigue - mandar una lectura cada 2 s\n/para - dejar de mandarlas\n\nTe aviso solo cuando cambie el estado del rio.";
 
 void responder(const String& chat, String cmd) {
   cmd.toLowerCase();
@@ -80,10 +141,11 @@ void responder(const String& chat, String cmd) {
   f = cmd.indexOf('@');      if (f > 0) cmd = cmd.substring(0, f);   // /help@mi_bot -> /help
   char buf[200];
   if (cmd == "/help" || cmd == "/start") enviar(AYUDA, chat);
-  else if (cmd == "/link") enviar("Panel: " + enlacePanel() + " (o http://guardian.local)\\nSin internet: conectate al Wi-Fi Guardian-Tsachila y abre http://192.168.4.1", chat);
+  else if (cmd == "/link") enviar("Panel: " + enlacePanel() + " (o http://guardian.local)\nSin internet: conectate al Wi-Fi Guardian-Tsachila y abre http://192.168.4.1", chat);
   else if (cmd == "/estado") enviar(datoFresco(buf) ? resumen(buf) : "Nodo sin senal", chat);
-  else if (cmd == "/para") { avisos = false; enviar("Listo, ya no mando lecturas automaticas. Usa /sigue para reanudar.", chat); }
-  else if (cmd == "/sigue") { avisos = true; enviar("Reanudado: mando una lectura cada 2 s. Usa /para para detenerlo.", chat); }
+  else if (cmd == "/aviso") enviar(datoFresco(buf) ? avisoPara(buf) : "Nodo sin senal", chat);
+  else if (cmd == "/para") { avisos = false; enviar("Listo, ya no mando lecturas cada 2 s (los avisos por cambio de estado siguen). Usa /sigue para reanudar.", chat); }
+  else if (cmd == "/sigue") { avisos = true; enviar("Mando una lectura cada 2 s. Usa /para para detenerlo.", chat); }
   else if (cmd.startsWith("/")) enviar("Comando no reconocido. Usa /help", chat);
 }
 
@@ -110,7 +172,8 @@ void tareaRed(void*) {
   cli.setInsecure();   // shortcut: sin validar certificado; poner CA si hace falta
   http.setReuse(true); http.setTimeout(6000);
   String ipAnunciada;
-  unsigned long ultRev = 0, ultAviso = 0;
+  unsigned long ultRev = 0, ultAviso = 0, ultAlerta = 0;
+  String estadoAvisado; bool inicio = false;
   char buf[200];
   for (;;) {
     vTaskDelay(200 / portTICK_PERIOD_MS);
@@ -119,10 +182,18 @@ void tareaRed(void*) {
     if (ip != ipAnunciada) {   // conectó (o cambió de red): publicar el link y el menú de comandos
       ipAnunciada = ip;
       MDNS.begin("guardian");
-      postJson("setMyCommands", "{\"commands\":[{\"command\":\"help\",\"description\":\"Lista de comandos\"},{\"command\":\"link\",\"description\":\"Direccion del panel web\"},{\"command\":\"estado\",\"description\":\"Lectura actual\"},{\"command\":\"para\",\"description\":\"Dejar de mandar lecturas\"},{\"command\":\"sigue\",\"description\":\"Reanudar lecturas\"}]}");
-      enviar("Gateway conectado a " + WiFi.SSID() + "\\nPanel: " + enlacePanel() + " (o http://guardian.local)\\nSin internet: Wi-Fi Guardian-Tsachila y http://192.168.4.1\\nEscribe /help para ver los comandos");
+      postJson("setMyCommands", "{\"commands\":[{\"command\":\"help\",\"description\":\"Lista de comandos\"},{\"command\":\"link\",\"description\":\"Direccion del panel web\"},{\"command\":\"estado\",\"description\":\"Lectura actual\"},{\"command\":\"aviso\",\"description\":\"Aviso de la IA con la lectura actual\"},{\"command\":\"sigue\",\"description\":\"Lecturas cada 2 s\"},{\"command\":\"para\",\"description\":\"Dejar las lecturas\"}]}");
+      enviar("Gateway conectado a " + WiFi.SSID() + "\nPanel: " + enlacePanel() + " (o http://guardian.local)\nSin internet: Wi-Fi Guardian-Tsachila y http://192.168.4.1\nEscribe /help para ver los comandos");
     }
     if (millis() - ultRev >= 3000) { ultRev = millis(); revisarMensajes(); }
+    if (datoFresco(buf)) {   // aviso con IA cuando CAMBIA el estado (la primera lectura no avisa)
+      String e = estadoDeJson(buf);
+      if (!inicio) { estadoAvisado = e; inicio = true; }
+      else if (e != estadoAvisado && millis() - ultAlerta >= TELEGRAM_MIN_MS) {
+        ultAlerta = millis();
+        estadoAvisado = enviar(avisoPara(buf)) == 200 ? e : "";   // si no se pudo enviar, se reintenta
+      }
+    }
     if (avisos && millis() - ultAviso >= TELEGRAM_CADA_MS && datoFresco(buf)) { ultAviso = millis(); enviar(resumen(buf)); }
   }
 }
@@ -144,7 +215,7 @@ void setup() {
   servidor.addHandler(&ws);
   servidor.on("/", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/html", WEB_INDEX); });
   servidor.begin();
-  xTaskCreatePinnedToCore(tareaRed, "red", 16384, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(tareaRed, "red", 20480, nullptr, 1, nullptr, 0);
 }
 
 // LED según el estado del último dato; alarma solo en rojo. Sin señal del nodo: todo apagado.

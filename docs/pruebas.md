@@ -17,7 +17,9 @@
 | Panel web: estados amarillo/rojo, cuenta regresiva, gráfico, «nodo sin señal» | Pendiente de ver en el navegador con datos reales | Sin probar; el modo `?sim` los recorre en ~2 min |
 | Gateway: varias redes Wi-Fi + link a Telegram al conectar | Gateway reiniciado en `SEIVACLUB1` (13:55) | OK: conecta y manda a Telegram `Panel: http://192.168.100.124 (o http://guardian.local)` (HTTP 200) |
 | Comandos de Telegram (`/help`, `/link`, `/estado`, `/para`, `/sigue`) | Pendiente: escribirle al bot desde el celular | Sin probar |
-| Gateway: LLM | No escrito todavía | — |
+| Gateway: aviso con LLM (Groq `openai/gpt-oss-120b`) al cambiar de estado | Gateway subido (14:20); un cambio de estado del nodo al mover la mano | OK: llegó a Telegram (`200`) un aviso en español redactado por el LLM, 2,0 s de latencia. Ejemplo real: «ATENCIÓN: el nivel del río está en 19.4 cm y sube a 28.6 cm/min. Quedan aproximadamente 0.5 min…» |
+| Gateway: plantilla de respaldo si el LLM falla | Pendiente: probar con la clave vacía o sin internet | Sin probar |
+| Gateway: comando `/aviso` | Pendiente | Sin probar |
 
 ## Cómo se prueba cada cosa
 - Nodo: cargar `firmware/nodo`, abrir el monitor serie y ver el JSON; tapar y destapar el sensor y mirar cómo cambian `nivel_cm` y `estado`.

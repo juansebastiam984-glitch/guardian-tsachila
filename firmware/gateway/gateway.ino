@@ -189,8 +189,8 @@ void tareaRed(void*) {
       ipAnunciada = ""; ultBusqueda = 0;
       continue;
     }
-    // Sin red: buscar al arrancar y luego solo cada 60 s. Escanear mueve la radio de canal y corta el panel y ESP-NOW.
-    if (WiFi.status() != WL_CONNECTED && ultBusqueda && millis() - ultBusqueda < 60000) { ipAnunciada = ""; continue; }
+    // Sin red: buscar al arrancar y luego cada 20 s. Escanear mueve la radio de canal y corta el panel y ESP-NOW.
+    if (WiFi.status() != WL_CONNECTED && ultBusqueda && millis() - ultBusqueda < 20000) { ipAnunciada = ""; continue; }
     if (WiFi.status() != WL_CONNECTED) ultBusqueda = millis();
     if (wifiMulti.run(8000) != WL_CONNECTED) { ipAnunciada = ""; continue; }   // busca cualquiera de las redes conocidas
     String ip = WiFi.localIP().toString();
@@ -220,7 +220,9 @@ void setup() {
   pinMode(BOTON_INTERNET, INPUT_PULLUP);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_AP_STA);
-  WiFi.setAutoReconnect(false);   // solo se reconecta la tarea de red, para poder apagarlo a mano
+  WiFi.setAutoReconnect(false);
+  // Diagnóstico: por qué no conecta (201 = no ve la red, 15/204 = clave o router saturado, 2/202 = autenticación)
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t i) { Serial.printf("WiFi desconectado, motivo %d\n", i.wifi_sta_disconnected.reason); }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);   // solo se reconecta la tarea de red, para poder apagarlo a mano
   WiFi.softAP("Guardian-Tsachila", "rio12345");   // red propia: el panel se ve en http://192.168.4.1 aunque no haya internet
   for (const Red& r : REDES) wifiMulti.addAP(r.ssid, r.pass);
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW: fallo al iniciar");
@@ -266,10 +268,15 @@ void loop() {
     if (xQueuePeek(ultimoDato, buf, 0)) ws.textAll(buf);
   }
   ws.cleanupClients();
-  static bool botonAntes = true; static unsigned long botonMs = 0;
-  bool boton = digitalRead(BOTON_INTERNET);
-  if (!boton && botonAntes && millis() - botonMs > 300) { botonMs = millis(); internetActivo = !internetActivo; }   // flanco de bajada con antirrebote
-  botonAntes = boton;
+  // Pulsador: hay que MANTENERLO 1 s (una interferencia o un roce no lo cambian). Un cambio por pulsación.
+  static unsigned long pulsadoDesde = 0; static bool hecho = false;
+  if (digitalRead(BOTON_INTERNET) == LOW) {
+    if (!pulsadoDesde) pulsadoDesde = millis();
+    if (!hecho && millis() - pulsadoDesde >= 1000) {
+      hecho = true; internetActivo = !internetActivo;
+      Serial.printf("Pulsador: internet %s\n", internetActivo ? "ENCENDIDO" : "APAGADO");
+    }
+  } else { pulsadoDesde = 0; hecho = false; }
   delay(50);
   if (millis() - t < 5000) return;
   t = millis();

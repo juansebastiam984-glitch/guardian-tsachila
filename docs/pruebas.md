@@ -23,6 +23,9 @@
 | Pulsador físico para apagar/encender internet (GPIO33 a GND) | Pendiente: cablear el pulsador | Sin probar (el código está; el panel solo muestra el estado) |
 | Panel, LED y alarma sin internet, desde el celular en `Guardian-Tsachila` | Pendiente de ver con el celular | Sin probar |
 | Sensor de lluvia en el nodo (`lluvia_pct`), panel, Telegram y prompt del LLM | Subido a las dos placas (15:15) | Compila y llega el campo; valores 77–100 % en la primera lectura: pendiente de comprobar con la placa seca y mojada |
+| Sensor de lluvia con la placa seca | Registro del nodo, sensor cableado | OK: 0 % estable (los 77–100 % anteriores eran el pin sin conectar) |
+| Pulsador de internet (GPIO33) | Pulsado por Juan | OK: cambió de «internet APAGADO» a buscar red. Se encontró que se había apagado solo: ahora hay que mantenerlo 1 s |
+| Gateway vuelve a conectar a SEIVACLUB1 (15:25) | Registro con el motivo de desconexión | Falla: motivos 15 y 2 (el router no completa la conexión) con la clave correcta (comparada con la del PC, que sí conecta en 5 GHz). Fallo del router del evento en 2,4 GHz; el panel, LED y alarma siguen |
 | Gateway: plantilla de respaldo si el LLM falla | Pendiente: probar con la clave vacía o sin internet | Sin probar |
 | Gateway: comando `/aviso` | Pendiente | Sin probar |
 

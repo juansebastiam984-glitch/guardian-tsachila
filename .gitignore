@@ -1,0 +1,6 @@
+# Secretos: nunca subir (Wi-Fi, token de Telegram, clave del LLM)
+secrets.h
+.env
+.pio/
+.vscode/
+build/

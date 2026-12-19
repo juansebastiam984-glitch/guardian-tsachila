@@ -8,6 +8,7 @@
 
 // ---- Pines (ESP32 DevKit) ----
 const int TRIG = 5, ECHO = 18;   // ECHO con divisor 1k + 2k
+const int LLUVIA = 34;           // salida AO del módulo de lluvia (alimentado a 3V3). ADC1: funciona con la radio encendida
 
 // ---- Calibración: AJUSTAR EN EL SITIO ----
 const float ALTURA_SENSOR_CM = 40;   // distancia del sensor al fondo (nivel 0): el depósito de la prueba mide 40 cm
@@ -63,7 +64,7 @@ bool buscarCanal(const char* json) {
 }
 
 void presentarse() {
-  Serial.printf("=== NODO | MAC %s | canal %d | sensor TRIG=%d ECHO=%d ===\n", WiFi.macAddress().c_str(), canal, TRIG, ECHO);
+  Serial.printf("=== NODO | MAC %s | canal %d | sensor TRIG=%d ECHO=%d lluvia=%d ===\n", WiFi.macAddress().c_str(), canal, TRIG, ECHO, LLUVIA);
 }
 
 void setup() {
@@ -101,9 +102,12 @@ void loop() {
   const char* estado = subirUnEscalon(anterior, peorEstado(porEta, estadoNivel(nivel, NIVEL_MEDIO_CM, NIVEL_ALTO_CM)));
   anterior = estado;
 
-  char json[160];
-  snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f}",
-           NODO_ID, nivel, vel < 0 ? 0.0f : vel, eta, estado, d);   // distancia_cm: campo extra (opcional) para calibrar
+  // Lluvia: el módulo da ~4095 con la placa seca y baja al mojarse -> 0 % seco, 100 % muy mojado
+  int lluvia = constrain(map(analogRead(LLUVIA), 4095, 0, 0, 100), 0, 100);
+
+  char json[180];
+  snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f,\"lluvia_pct\":%d}",
+           NODO_ID, nivel, vel < 0 ? 0.0f : vel, eta, estado, d, lluvia);   // distancia_cm: campo extra (opcional) para calibrar
   if (enviar(json)) fallos = 0;
   else if (++fallos >= 3) { Serial.println("gateway no responde: buscando canal..."); if (buscarCanal(json)) fallos = 0; }
   Serial.printf("%s | canal %d | %s\n", json, canal, fallos ? "SIN CONFIRMAR" : "enviado");

@@ -22,6 +22,7 @@
 | Apagar el internet del gateway (lógica) | Endpoint de prueba durante el desarrollo; registro serie | OK: al apagar suelta el router (`internet APAGADO a mano`) y sigue recibiendo al nodo en el mismo canal; al encender reconecta y manda el link a Telegram |
 | Pulsador físico para apagar/encender internet (GPIO33 a GND) | Pendiente: cablear el pulsador | Sin probar (el código está; el panel solo muestra el estado) |
 | Panel, LED y alarma sin internet, desde el celular en `Guardian-Tsachila` | Pendiente de ver con el celular | Sin probar |
+| Sensor de lluvia en el nodo (`lluvia_pct`), panel, Telegram y prompt del LLM | Subido a las dos placas (15:15) | Compila y llega el campo; valores 77–100 % en la primera lectura: pendiente de comprobar con la placa seca y mojada |
 | Gateway: plantilla de respaldo si el LLM falla | Pendiente: probar con la clave vacía o sin internet | Sin probar |
 | Gateway: comando `/aviso` | Pendiente | Sin probar |
 

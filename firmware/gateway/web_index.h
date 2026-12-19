@@ -44,6 +44,7 @@ button, footer a { margin-left:8px; font-size:.9rem; color:#fff; background:rgba
     <div><div class="et">Nivel del agua</div><div class="val"><span id="nivel">--</span> cm</div></div>
     <div><div class="et">Sube a</div><div class="val"><span id="vel">--</span> cm/min</div></div>
   </section>
+  <section><div class="et">Lluvia</div><div class="val" id="lluvia">--</div></section>
   <canvas id="grafico"></canvas>
   <section id="net" class="et">Internet: …</section>
   <footer id="sim" hidden>Modo simulación (datos falsos) <button id="reiniciar">Reiniciar</button> <a href="./">Salir</a></footer>
@@ -64,7 +65,7 @@ const CRITICO_SIM = 60;
 const estadoDe = (eta) => eta < 0 ? 'verde' : eta < 10 ? 'rojo' : eta < 30 ? 'amarillo' : 'verde';
 function lecturaSim(nivel, vel) {
   const eta = nivel >= CRITICO_SIM ? 0 : (vel > 0.05 ? (CRITICO_SIM - nivel) / vel : -1);
-  return { nodo: 1, nivel_cm: +nivel.toFixed(1), velocidad_cm_min: +vel.toFixed(1), eta_min: eta < 0 ? -1 : +eta.toFixed(1), estado: estadoDe(eta) };
+  return { nodo: 1, nivel_cm: +nivel.toFixed(1), velocidad_cm_min: +vel.toFixed(1), eta_min: eta < 0 ? -1 : +eta.toFixed(1), estado: estadoDe(eta), lluvia_pct: Math.min(100, Math.round(vel * 15)) };
 }
 
 function pintar() {
@@ -80,6 +81,8 @@ function pintar() {
   $('palabra').textContent = p; $('texto').textContent = t;
   $('nivel').textContent = ultimo.nivel_cm.toFixed(1);
   $('vel').textContent = Math.max(0, ultimo.velocidad_cm_min).toFixed(1);
+  const ll = ultimo.lluvia_pct;
+  $('lluvia').textContent = ll === undefined ? '--' : ll >= 30 ? '🌧️ Lloviendo (' + ll + '%)' : 'Seco (' + ll + '%)';
   const e = $('eta');
   if (ultimo.eta_min < 0) { e.textContent = 'No sube'; e.className = 'chico'; }
   else if (ultimo.eta_min === 0) { e.textContent = '¡YA!'; e.className = ''; }

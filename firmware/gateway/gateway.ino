@@ -50,7 +50,8 @@ String resumen(const char* j) {
   float nivel = 0, vel = 0, eta = 0, dist = -1; char estado[12] = "?";
   sscanf(j, "{\"nodo\":%*d,\"nivel_cm\":%f,\"velocidad_cm_min\":%f,\"eta_min\":%f,\"estado\":\"%11[^\"]", &nivel, &vel, &eta, estado);
   const char* d = strstr(j, "\"distancia_cm\":"); if (d) dist = atof(d + 15);
-  String s = "Distancia: " + String(dist, 1) + " cm | nivel " + String(nivel, 1) + " cm | sube " + String(vel, 1) + " cm/min | ";
+  const char* ll = strstr(j, "\"lluvia_pct\":");
+  String s = (ll ? "Lluvia: " + String(atoi(ll + 13)) + "% | " : String("")) + "Distancia: " + String(dist, 1) + " cm | nivel " + String(nivel, 1) + " cm | sube " + String(vel, 1) + " cm/min | ";
   s += eta < 0 ? "no sube" : "faltan " + String(eta, 1) + " min";
   return s + " | " + estado;
 }
@@ -92,6 +93,8 @@ String plantilla(const char* j) {
   float nivel = 0, vel = 0;
   sscanf(j, "{\"nodo\":%*d,\"nivel_cm\":%f,\"velocidad_cm_min\":%f", &nivel, &vel);
   String e = estadoDeJson(j), n = String(nivel, 0) + " cm";
+  const char* ll = strstr(j, "\"lluvia_pct\":");
+  if (ll && atoi(ll + 13) >= 30) n += ", está lloviendo";
   if (e == "rojo") return "🔴 PELIGRO. Nivel alto del río (" + n + "). Alejarse del río y subir a zona alta ahora.";
   if (e == "amarillo") return "🟡 ATENCIÓN. El río está subiendo (" + n + ", " + String(vel, 1) + " cm/min). Prepárense para evacuar.";
   return "🟢 Río tranquilo (" + n + "). Sin peligro por ahora.";
@@ -105,7 +108,8 @@ String preguntarLLM(const char* j) {
   JsonArray m = req["messages"].to<JsonArray>();
   JsonObject sis = m.add<JsonObject>(); sis["role"] = "system";
   sis["content"] = "Eres un sistema de alerta de crecidas de ríos para una comunidad rural de Ecuador. Recibes una lectura en JSON: "
-    "nivel_cm, velocidad_cm_min, eta_min (minutos para el nivel crítico; -1 si el agua no sube) y estado (verde, amarillo o rojo). "
+    "nivel_cm, velocidad_cm_min, eta_min (minutos para el nivel crítico; -1 si el agua no sube), estado (verde, amarillo o rojo) "
+    "y lluvia_pct (0 = seco, 100 = lluvia fuerte; desde 30 está lloviendo, menciónalo porque hará subir el río). "
     "Escribe UN solo mensaje en español muy sencillo, de máximo 50 palabras: qué pasa, cuánto tiempo hay (si hay dato) y qué hacer. "
     "Empieza con una palabra de estado en mayúsculas (TRANQUILO, ATENCIÓN o PELIGRO). Usa solo los datos del JSON: no inventes cifras ni menciones servicios de emergencia. Solo el mensaje.";
   JsonObject usu = m.add<JsonObject>(); usu["role"] = "user"; usu["content"] = j;

@@ -4,7 +4,9 @@
 #include <esp_now.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <ESPAsyncWebServer.h>
 #include "secrets.h"
+#include "web_index.h"
 
 // Pines (ver docs/esquema.md)
 const int LED_VERDE = 25, LED_AMARILLO = 26, LED_ROJO = 27, ALARMA = 23;   // ALARMA: piezo directo al pin y a GND
@@ -15,6 +17,10 @@ const unsigned long DATO_VIEJO_MS = 5000;    // sin paquetes durante este tiempo
 
 QueueHandle_t ultimoDato;                    // largo 1 con overwrite: siempre el JSON más reciente
 volatile unsigned long ultimoMs = 0;
+volatile unsigned long paquetes = 0;         // cuenta de paquetes: el loop los reenvía al panel (no se toca el WebSocket desde el callback)
+
+AsyncWebServer servidor(80);
+AsyncWebSocket ws("/ws");
 
 void alRecibir(const esp_now_recv_info_t*, const uint8_t* datos, int largo) {
   char buf[200];
@@ -22,6 +28,7 @@ void alRecibir(const esp_now_recv_info_t*, const uint8_t* datos, int largo) {
   memcpy(buf, datos, largo); buf[largo] = 0;
   xQueueOverwrite(ultimoDato, buf);
   ultimoMs = millis();
+  paquetes++;
 }
 
 // Lectura a mano del JSON del nodo (formato fijo). shortcut: para el panel y el LLM se usará ArduinoJson.
@@ -57,10 +64,18 @@ void setup() {
   for (int p : {LED_VERDE, LED_AMARILLO, LED_ROJO, ALARMA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   Serial.begin(115200);
   ultimoDato = xQueueCreate(1, 200);
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP("Guardian-Tsachila", "rio12345");   // red propia: el panel se ve en http://192.168.4.1 aunque no haya internet
   WiFi.begin(WIFI_SSID, WIFI_PASS);   // el canal lo decide el router; el nodo lo busca solo
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW: fallo al iniciar");
   esp_now_register_recv_cb(alRecibir);
+  ws.onEvent([](AsyncWebSocket*, AsyncWebSocketClient* c, AwsEventType t, void*, uint8_t*, size_t) {
+    char buf[200];
+    if (t == WS_EVT_CONNECT && xQueuePeek(ultimoDato, buf, 0)) c->text(buf);   // el que entra ve el último dato
+  });
+  servidor.addHandler(&ws);
+  servidor.on("/", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/html", WEB_INDEX); });
+  servidor.begin();
   xTaskCreatePinnedToCore(tareaTelegram, "telegram", 12288, nullptr, 1, nullptr, 0);
 }
 
@@ -84,12 +99,18 @@ void actualizarSalidas() {
 }
 
 void loop() {
-  static unsigned long t = 0;
+  static unsigned long t = 0, enviados = 0;
   actualizarSalidas();
+  if (paquetes != enviados) {   // llegó un dato nuevo: al panel
+    enviados = paquetes;
+    char buf[200];
+    if (xQueuePeek(ultimoDato, buf, 0)) ws.textAll(buf);
+  }
+  ws.cleanupClients();
   delay(50);
   if (millis() - t < 5000) return;
   t = millis();
-  Serial.printf("=== GATEWAY | MAC %s | canal %d | wifi %s | nodo %s ===\n", WiFi.macAddress().c_str(), WiFi.channel(),
-                WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "sin conexion",
+  Serial.printf("=== GATEWAY | MAC %s | canal %d | wifi %s | panel http://%s | nodo %s ===\n", WiFi.macAddress().c_str(), WiFi.channel(),
+                WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "sin conexion", WiFi.softAPIP().toString().c_str(),
                 ultimoMs && millis() - ultimoMs < DATO_VIEJO_MS ? "recibiendo" : "sin senal");
 }

@@ -10,7 +10,10 @@
 | Gateway: compilación | `arduino-cli compile -b esp32:esp32:esp32 firmware/gateway` | OK |
 | Gateway: Telegram cada 2 s | Gateway en `SEIVACLUB1`; moviendo la mano delante del sensor | OK: `Telegram 200` con la distancia, el nivel y el estado (verde con ~50 cm, rojo con 3 cm) |
 | Gateway: LED y alarma | Código escrito (LED por estado, alarma en rojo, pines en bajo al arrancar). La alarma sonaba sin parar con el programa anterior porque el pin 23 quedaba flotando | Pendiente de confirmar a ojo con el montaje |
-| Gateway: panel web, LLM | No escritos todavía | — |
+| Panel web servido por el gateway | `curl http://192.168.100.124/` y captura en Firefox con `?sim` | OK: HTTP 200, 6,5 KB, diseño correcto en pantalla de celular |
+| Panel web: WebSocket con datos reales | Cliente WebSocket (python `websockets`) a `ws://192.168.100.124/ws` | OK: llegan los JSON del nodo cada ~1 s (13:50) |
+| Panel web: estados amarillo/rojo, cuenta regresiva, gráfico, «nodo sin señal» | Pendiente de ver en el navegador con datos reales | Sin probar; el modo `?sim` los recorre en ~2 min |
+| Gateway: LLM | No escrito todavía | — |
 
 ## Cómo se prueba cada cosa
 - Nodo: cargar `firmware/nodo`, abrir el monitor serie y ver el JSON; tapar y destapar el sensor y mirar cómo cambian `nivel_cm` y `estado`.

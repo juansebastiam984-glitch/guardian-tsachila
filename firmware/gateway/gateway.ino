@@ -101,10 +101,11 @@ String plantilla(const char* j) {
 }
 
 // Pide a Groq el aviso en español sencillo. Devuelve "" si algo falla (el llamador usa la plantilla).
-String preguntarLLM(const char* j) {
+String preguntarLLM(const char* j, const char* modelo, const char* razonamiento) {
   if (!strlen(LLM_API_KEY)) return "";
   JsonDocument req;
-  req["model"] = LLM_MODELO; req["max_tokens"] = 300; req["reasoning_effort"] = LLM_REASONING;
+  req["model"] = modelo; req["max_tokens"] = 300;
+  if (*razonamiento) req["reasoning_effort"] = razonamiento;
   JsonArray m = req["messages"].to<JsonArray>();
   JsonObject sis = m.add<JsonObject>(); sis["role"] = "system";
   sis["content"] = "Eres un sistema de alerta de crecidas de ríos para una comunidad rural de Ecuador. Recibes una lectura en JSON: "
@@ -124,19 +125,24 @@ String preguntarLLM(const char* j) {
   int code = h.POST(cuerpo);
   String resp = code == 200 ? h.getString() : "";
   h.end();
-  if (resp.isEmpty()) { Serial.printf("LLM: fallo (http %d)\n", code); return ""; }
+  if (resp.isEmpty()) { Serial.printf("LLM %s: fallo (http %d)\n", modelo, code); return ""; }
   JsonDocument filtro; filtro["choices"][0]["message"]["content"] = true;
   JsonDocument r;
   if (deserializeJson(r, resp, DeserializationOption::Filter(filtro))) { Serial.println("LLM: respuesta ilegible"); return ""; }
   if (!r["choices"][0]["message"]["content"].is<const char*>()) { Serial.println("LLM: sin contenido"); return ""; }
   String t = r["choices"][0]["message"]["content"].as<String>(); t.trim();
-  Serial.printf("LLM: %lu ms\n", millis() - t0);
+  Serial.printf("LLM %s: %lu ms\n", modelo, millis() - t0);
   return t;
 }
 
 String avisoPara(const char* j) {
-  String t = preguntarLLM(j);
-  return t.length() > 10 ? t : plantilla(j);
+  struct Modelo { const char* nombre; const char* razonamiento; };
+  static const Modelo modelos[] = LLM_MODELOS;
+  for (const Modelo& m : modelos) {
+    String t = preguntarLLM(j, m.nombre, m.razonamiento);
+    if (t.length() > 10) return t;
+  }
+  return plantilla(j);
 }
 
 const char AYUDA[] = "Comandos:\n/help - esta lista\n/link - direccion del panel web\n/estado - lectura actual\n/aviso - aviso redactado por la IA con la lectura actual\n/sigue - mandar una lectura cada 2 s\n/para - dejar de mandarlas\n\nTe aviso solo cuando cambie el estado del rio.";

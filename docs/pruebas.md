@@ -27,7 +27,9 @@
 | Pulsador de internet (GPIO33) | Pulsado por Juan | OK: cambió de «internet APAGADO» a buscar red. Se encontró que se había apagado solo: ahora hay que mantenerlo 1 s |
 | Gateway vuelve a conectar a SEIVACLUB1 (15:25) | Registro con el motivo de desconexión | Falla: motivos 15 y 2 (el router no completa la conexión) con la clave correcta (comparada con la del PC, que sí conecta en 5 GHz). Fallo del router del evento en 2,4 GHz; el panel, LED y alarma siguen |
 | Nodo: recalibración para el balde de la demo (sensor a 65 cm del fondo, balde de 30 cm: normal <10, medio 10–20, alto >20; crítico 27) | Subido al nodo | Pendiente de comprobar con agua |
-| Gateway: plantilla de respaldo si el LLM falla | Pendiente: probar con la clave vacía o sin internet | Sin probar |
+| Gateway: plantilla de respaldo si el LLM falla | Cupo diario de Groq agotado (429, 100 peticiones/día por modelo) | OK sin querer: salió la plantilla y el aviso llegó igual. Se añadió un segundo modelo |
+| Segundo modelo cuando el primero da 429 | Registro del gateway | OK: `gpt-oss-120b: fallo (http 429)` → `qwen3.8-27b: 1800 ms` → `Telegram 200` |
+| Gateway: plantilla de respaldo si el LLM falla (a propósito) | Pendiente: probar con la clave vacía o sin internet | Sin probar |
 | Gateway: comando `/aviso` | Pendiente | Sin probar |
 
 ## Cómo se prueba cada cosa

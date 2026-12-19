@@ -3,8 +3,9 @@
 
 // ---- LLM: proveedor y modelo (API compatible con OpenAI; aquí Groq) ----
 #define LLM_URL        "https://api.groq.com/openai/v1/chat/completions"
-#define LLM_MODELO     "openai/gpt-oss-120b"
-#define LLM_REASONING  "low"        // OBLIGATORIO con este modelo: por defecto gasta todos los tokens razonando y devuelve el mensaje vacío
+// Modelos en orden: el plan gratuito de Groq da 100 peticiones al día POR MODELO; si uno se agota (429), se usa el siguiente.
+// Segundo campo: reasoning_effort ("" = no se envía). gpt-oss-120b NECESITA "low" o devuelve el mensaje vacío.
+#define LLM_MODELOS    { {"openai/gpt-oss-120b", "low"}, {"qwen/qwen3.8-27b", ""} }
 #define LLM_TIMEOUT_MS 6000         // si tarda más, se usa la plantilla fija
 
 // ---- Telegram ----

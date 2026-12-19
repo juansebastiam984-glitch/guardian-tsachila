@@ -53,6 +53,7 @@ void tareaTelegram(void*) {
 void setup() {
   // Lo primero: salidas en bajo. Sin esto el pin de la alarma queda flotando y el transistor puede conducir.
   for (int p : {LED_VERDE, LED_AMARILLO, LED_ROJO, ALARMA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
+  gpio_set_drive_capability((gpio_num_t)ALARMA, GPIO_DRIVE_CAP_3);   // alarma directa al pin (~30 mA): máxima fuerza de salida; el datasheet da 40 mA
   Serial.begin(115200);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_STA);

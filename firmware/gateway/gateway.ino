@@ -173,10 +173,14 @@ void tareaRed(void*) {
   http.setReuse(true); http.setTimeout(6000);
   String ipAnunciada;
   unsigned long ultRev = 0, ultAviso = 0, ultAlerta = 0;
+  unsigned long ultBusqueda = 0;
   String estadoAvisado; bool inicio = false;
   char buf[200];
   for (;;) {
     vTaskDelay(200 / portTICK_PERIOD_MS);
+    // Sin red: buscar al arrancar y luego solo cada 60 s. Escanear mueve la radio de canal y corta el panel y ESP-NOW.
+    if (WiFi.status() != WL_CONNECTED && ultBusqueda && millis() - ultBusqueda < 60000) { ipAnunciada = ""; continue; }
+    if (WiFi.status() != WL_CONNECTED) ultBusqueda = millis();
     if (wifiMulti.run(8000) != WL_CONNECTED) { ipAnunciada = ""; continue; }   // busca cualquiera de las redes conocidas
     String ip = WiFi.localIP().toString();
     if (ip != ipAnunciada) {   // conectó (o cambió de red): publicar el link y el menú de comandos

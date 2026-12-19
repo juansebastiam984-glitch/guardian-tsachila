@@ -10,8 +10,10 @@
 const int TRIG = 5, ECHO = 18;   // ECHO con divisor 1k + 2k
 
 // ---- Calibración: AJUSTAR EN EL SITIO ----
-const float ALTURA_SENSOR_CM = 100;  // distancia del sensor al fondo (nivel 0)
-const float NIVEL_CRITICO_CM = 80;   // nivel que activa el peligro
+const float ALTURA_SENSOR_CM = 40;   // distancia del sensor al fondo (nivel 0): el depósito de la prueba mide 40 cm
+const float NIVEL_MEDIO_CM = 13;     // desde aquí: zona media (amarillo)
+const float NIVEL_ALTO_CM  = 27;     // desde aquí: zona alta (rojo)
+const float NIVEL_CRITICO_CM = 35;   // para el tiempo restante; a 5 cm del sensor (el HC-SR04 no mide bien a menos de ~2 cm)
 const float VEL_MIN_CM_MIN   = 0.5;  // por debajo de esto se considera que el agua no sube
 const float AMARILLO_MIN = 30, ROJO_MIN = 10;   // umbrales del contrato
 const int   N_MUESTRAS = 15;         // ventana para la velocidad (1 muestra por segundo)
@@ -91,7 +93,7 @@ void loop() {
   ventana[usadas++] = { millis() / 60000.0f, nivel };
   float vel = pendiente(ventana, usadas);
   float eta = etaMin(nivel, vel, NIVEL_CRITICO_CM, VEL_MIN_CM_MIN);
-  const char* estado = estadoDe(eta, AMARILLO_MIN, ROJO_MIN);
+  const char* estado = peorEstado(estadoDe(eta, AMARILLO_MIN, ROJO_MIN), estadoNivel(nivel, NIVEL_MEDIO_CM, NIVEL_ALTO_CM));
 
   char json[160];
   snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f}",

@@ -21,5 +21,13 @@ int main() {
   assert(!strcmp(estadoDe(10, 30, 10), "amarillo"));
   assert(!strcmp(estadoDe(9.9f, 30, 10), "rojo"));
   assert(!strcmp(estadoDe(0, 30, 10), "rojo"));
+
+  assert(!strcmp(estadoNivel(5, 13, 27), "verde"));
+  assert(!strcmp(estadoNivel(13, 13, 27), "amarillo"));
+  assert(!strcmp(estadoNivel(26.9f, 13, 27), "amarillo"));
+  assert(!strcmp(estadoNivel(27, 13, 27), "rojo"));
+  assert(!strcmp(peorEstado("verde", "amarillo"), "amarillo"));
+  assert(!strcmp(peorEstado("rojo", "amarillo"), "rojo"));
+  assert(!strcmp(peorEstado("verde", "verde"), "verde"));
   puts("calculo_test: ok");
 }

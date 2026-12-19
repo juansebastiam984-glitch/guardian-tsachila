@@ -26,3 +26,16 @@ inline const char* estadoDe(float eta, float amarillo_min, float rojo_min) {
   if (eta < amarillo_min) return "amarillo";
   return "verde";
 }
+
+// Estado por zona de nivel (normal / medio / alto), útil cuando se conoce la altura del depósito.
+inline const char* estadoNivel(float nivel, float medio_cm, float alto_cm) {
+  if (nivel >= alto_cm) return "rojo";
+  if (nivel >= medio_cm) return "amarillo";
+  return "verde";
+}
+
+// El estado final es el más grave de los dos criterios (zona de nivel y tiempo restante).
+inline const char* peorEstado(const char* a, const char* b) {
+  auto grado = [](const char* e) { return e[0] == 'r' ? 2 : e[0] == 'a' ? 1 : 0; };
+  return grado(a) >= grado(b) ? a : b;
+}

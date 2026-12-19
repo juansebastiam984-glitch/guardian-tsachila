@@ -11,10 +11,10 @@ const int TRIG = 5, ECHO = 18;   // ECHO con divisor 1k + 2k
 const int LLUVIA = 34;           // salida AO del módulo de lluvia (alimentado a 3V3). ADC1: funciona con la radio encendida
 
 // ---- Calibración: AJUSTAR EN EL SITIO ----
-const float ALTURA_SENSOR_CM = 65;   // distancia del sensor al fondo del balde (nivel 0): 65 cm
-const float NIVEL_MEDIO_CM = 22;     // desde aquí: zona media (amarillo)
-const float NIVEL_ALTO_CM  = 43;     // desde aquí: zona alta (rojo)
-const float NIVEL_CRITICO_CM = 57;   // para el tiempo restante; a 8 cm del sensor (el HC-SR04 no mide bien a menos de ~2 cm)
+const float ALTURA_SENSOR_CM = 65;   // distancia del sensor al fondo del balde (nivel 0): 65 cm; el balde mide 30 cm de alto
+const float NIVEL_MEDIO_CM = 10;     // desde aquí: zona media (amarillo)
+const float NIVEL_ALTO_CM  = 20;     // desde aquí: zona alta (rojo)
+const float NIVEL_CRITICO_CM = 27;   // para el tiempo restante; 3 cm antes de desbordar el balde (el HC-SR04 no mide bien a menos de ~2 cm)
 const float VEL_MIN_CM_MIN   = 0.5;  // por debajo de esto se considera que el agua no sube
 const float AMARILLO_MIN = 30, ROJO_MIN = 10;   // umbrales del contrato
 const int   N_MUESTRAS = 15;         // ventana para la velocidad (1 muestra por segundo)

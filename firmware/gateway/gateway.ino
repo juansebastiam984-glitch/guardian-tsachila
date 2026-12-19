@@ -7,7 +7,9 @@
 #include "secrets.h"
 
 // Pines (ver docs/esquema.md)
-const int LED_VERDE = 25, LED_AMARILLO = 26, LED_ROJO = 27, ALARMA = 23;   // ALARMA: base del NPN, nivel alto = suena
+const int LED_VERDE = 25, LED_AMARILLO = 26, LED_ROJO = 27, ALARMA = 23;   // ALARMA: piezo directo al pin y a GND
+const bool PIEZO_PASIVO = true;   // true: piezo que necesita tono (lo normal en un disco suelto); false: zumbador activo (suena con solo 3 V)
+const int TONO_HZ = 2500;
 const unsigned long TELEGRAM_CADA_MS = 2000;
 const unsigned long DATO_VIEJO_MS = 5000;    // sin paquetes durante este tiempo = nodo sin señal
 
@@ -53,7 +55,6 @@ void tareaTelegram(void*) {
 void setup() {
   // Lo primero: salidas en bajo. Sin esto el pin de la alarma queda flotando y el transistor puede conducir.
   for (int p : {LED_VERDE, LED_AMARILLO, LED_ROJO, ALARMA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
-  gpio_set_drive_capability((gpio_num_t)ALARMA, GPIO_DRIVE_CAP_3);   // alarma directa al pin (~30 mA): máxima fuerza de salida; el datasheet da 40 mA
   Serial.begin(115200);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_STA);
@@ -72,7 +73,14 @@ void actualizarSalidas() {
   digitalWrite(LED_ROJO, rojo);
   digitalWrite(LED_AMARILLO, amarillo);
   digitalWrite(LED_VERDE, vivo && !rojo && !amarillo);
-  digitalWrite(ALARMA, rojo);
+  // En rojo: pitidos de 0,5 s (se oye igual que continuo y es menos molesto)
+  bool suena = rojo && (millis() / 500) % 2 == 0;
+  static bool antes = false;
+  if (suena != antes) {
+    antes = suena;
+    if (PIEZO_PASIVO) { if (suena) tone(ALARMA, TONO_HZ); else noTone(ALARMA); }
+    else digitalWrite(ALARMA, suena);
+  }
 }
 
 void loop() {

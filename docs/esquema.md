@@ -21,9 +21,9 @@ El ECHO saca 5 V; el divisor 1 kΩ + 2 kΩ lo baja a ~3,3 V, que es lo que aguan
  GPIO27 ──[ 220 Ω ]──►|── GND      LED rojo     (►| = LED, la pata larga hacia la resistencia)
 
 
- GPIO23 ────── (+) ALARMA (−) ────── GND     alarma activa de 3 V, conectada directa al pin
+ GPIO23 ────── (+) PIEZO (−) ────── GND     piezo conectado directo al pin
 ```
-La alarma va **directa al pin 23, sin transistor**. Se probó con un transistor PN2222A (y con otro de repuesto) y la alarma sonaba sin parar aunque la base no tuviera cable; no se encontró la causa en el tiempo del evento. Límite: una alarma de ~30 mA fuerza el pin (se recomiendan 12 mA, máximo absoluto 40 mA); válido para la demo, no para producción.
+La alarma es un **piezo directo al pin 23, sin transistor** (consume pocos mA). Antes se probó una alarma activa de 3 V con transistor PN2222A (y otro de repuesto) y sonaba sin parar aunque la base no tuviera cable; no se halló la causa en el tiempo del evento. Piezo pasivo: el programa genera el tono (`tone`); si fuera activo, cambiar `PIEZO_PASIVO` a `false`.
 
 Pines provisionales, definidos como constantes en el firmware.
 

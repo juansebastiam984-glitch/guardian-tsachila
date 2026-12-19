@@ -26,6 +26,7 @@
 | Sensor de lluvia con la placa seca | Registro del nodo, sensor cableado | OK: 0 % estable (los 77–100 % anteriores eran el pin sin conectar) |
 | Pulsador de internet (GPIO33) | Pulsado por Juan | OK: cambió de «internet APAGADO» a buscar red. Se encontró que se había apagado solo: ahora hay que mantenerlo 1 s |
 | Gateway vuelve a conectar a SEIVACLUB1 (15:25) | Registro con el motivo de desconexión | Falla: motivos 15 y 2 (el router no completa la conexión) con la clave correcta (comparada con la del PC, que sí conecta en 5 GHz). Fallo del router del evento en 2,4 GHz; el panel, LED y alarma siguen |
+| Nodo: recalibración para el balde de la demo (65 cm: normal <22, medio 22–43, alto >43; crítico 57) | Subido al nodo | Pendiente de comprobar con agua |
 | Gateway: plantilla de respaldo si el LLM falla | Pendiente: probar con la clave vacía o sin internet | Sin probar |
 | Gateway: comando `/aviso` | Pendiente | Sin probar |
 

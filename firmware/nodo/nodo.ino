@@ -93,7 +93,13 @@ void loop() {
   ventana[usadas++] = { millis() / 60000.0f, nivel };
   float vel = pendiente(ventana, usadas);
   float eta = etaMin(nivel, vel, NIVEL_CRITICO_CM, VEL_MIN_CM_MIN);
-  const char* estado = peorEstado(estadoDe(eta, AMARILLO_MIN, ROJO_MIN), estadoNivel(nivel, NIVEL_MEDIO_CM, NIVEL_ALTO_CM));
+  // El tiempo restante solo avisa hasta amarillo (con la mano o una ola la velocidad se dispara y daría rojo falso);
+  // el rojo lo da la zona alta. Y el estado sube un escalón por lectura.
+  const char* porEta = estadoDe(eta, AMARILLO_MIN, ROJO_MIN);
+  if (porEta[0] == 'r') porEta = "amarillo";
+  static const char* anterior = "verde";
+  const char* estado = subirUnEscalon(anterior, peorEstado(porEta, estadoNivel(nivel, NIVEL_MEDIO_CM, NIVEL_ALTO_CM)));
+  anterior = estado;
 
   char json[160];
   snprintf(json, sizeof json, "{\"nodo\":%d,\"nivel_cm\":%.1f,\"velocidad_cm_min\":%.1f,\"eta_min\":%.1f,\"estado\":\"%s\",\"distancia_cm\":%.1f}",

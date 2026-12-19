@@ -29,5 +29,9 @@ int main() {
   assert(!strcmp(peorEstado("verde", "amarillo"), "amarillo"));
   assert(!strcmp(peorEstado("rojo", "amarillo"), "rojo"));
   assert(!strcmp(peorEstado("verde", "verde"), "verde"));
+  assert(!strcmp(subirUnEscalon("verde", "rojo"), "amarillo"));      // no salta de golpe
+  assert(!strcmp(subirUnEscalon("amarillo", "rojo"), "rojo"));
+  assert(!strcmp(subirUnEscalon("rojo", "verde"), "verde"));         // bajar es inmediato
+  assert(!strcmp(subirUnEscalon("verde", "verde"), "verde"));
   puts("calculo_test: ok");
 }

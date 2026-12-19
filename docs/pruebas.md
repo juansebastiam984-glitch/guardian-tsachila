@@ -6,6 +6,7 @@
 | Nodo: compilación | `arduino-cli compile -b esp32:esp32:esp32 firmware/nodo` | OK |
 | Nodo: sensor en la placa | Subido a la DevKit; monitor serie a 115200 | 1.ª vez: «sin eco» siempre (error de cableado). Tras corregirlo: `distancia_cm` 23,4–23,7 y el JSON se imprime. OK |
 | Nodo: zonas de nivel (`estadoNivel`, `peorEstado`) | `tests/calculo_test.cpp` | OK en el PC |
+| Nodo: el estado sube un escalón por lectura y el tiempo restante llega solo hasta amarillo (`subirUnEscalon`) | `tests/calculo_test.cpp` | OK en el PC. Motivo: moviendo la mano la velocidad se disparaba y el estado saltaba de verde a rojo |
 | Nodo: calibración del depósito de la prueba (40 cm: normal <13, medio 13–27, alto >27) | Subido al nodo (14:05). Con el sensor apuntando a 182 cm: nivel 0, verde | Falta ver amarillo y rojo en el montaje con el nivel subiendo |
 | Nodo → Gateway por ESP-NOW (envío a la MAC, búsqueda de canal) | Las dos DevKit, monitor serie de cada una | OK: el nodo imprime `enviado` y el gateway recibe (13:10). Ojo: el nodo quedó en canal 1 y el gateway en el 2; canales vecinos se solapan y llega, pero no se ha forzado un canal lejano |
 | Gateway: compilación | `arduino-cli compile -b esp32:esp32:esp32 firmware/gateway` | OK |

@@ -39,3 +39,10 @@ inline const char* peorEstado(const char* a, const char* b) {
   auto grado = [](const char* e) { return e[0] == 'r' ? 2 : e[0] == 'a' ? 1 : 0; };
   return grado(a) >= grado(b) ? a : b;
 }
+
+// El estado solo sube un escalón por lectura (verde -> amarillo -> rojo); bajar es inmediato.
+// Así el amarillo siempre se ve al menos una lectura antes del rojo.
+inline const char* subirUnEscalon(const char* anterior, const char* nuevo) {
+  auto grado = [](const char* e) { return e[0] == 'r' ? 2 : e[0] == 'a' ? 1 : 0; };
+  return grado(nuevo) > grado(anterior) + 1 ? "amarillo" : nuevo;
+}

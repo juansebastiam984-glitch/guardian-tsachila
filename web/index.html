@@ -43,6 +43,7 @@ button, footer a { margin-left:8px; font-size:.9rem; color:#fff; background:rgba
     <div><div class="et">Sube a</div><div class="val"><span id="vel">--</span> cm/min</div></div>
   </section>
   <canvas id="grafico"></canvas>
+  <section id="net" class="et">Internet: …</section>
   <footer id="sim" hidden>Modo simulación (datos falsos) <button id="reiniciar">Reiniciar</button> <a href="./">Salir</a></footer>
 </main>
 <script>
@@ -106,14 +107,23 @@ function recibir(d) {
   pintar(); graficar();
 }
 
+// Indicador del internet del gateway. Se apaga y enciende con el pulsador físico del gateway (GPIO33).
+async function net() {
+  try {
+    const j = await (await fetch('/internet')).json();
+    $('net').textContent = !j.internet ? 'Internet: APAGADO (modo sin internet)' : j.conectado ? 'Internet: conectado' : 'Internet: sin conexión';
+  } catch (_) { /* sin conexión con el gateway */ }
+}
+
 if (new URLSearchParams(location.search).has('sim')) {   // modo simulación: datos falsos, sin hardware
-  $('sim').hidden = false; $('nota').textContent = 'SIMULACIÓN';
+  $('net').hidden = true; $('sim').hidden = false; $('nota').textContent = 'SIMULACIÓN';
   let nivel, vel;
   const reiniciar = () => { nivel = 20; vel = 0.8; historial = []; };
   reiniciar(); $('reiniciar').onclick = reiniciar;
   const paso = () => { vel = Math.min(vel + 0.02, 6); nivel += vel / 60; recibir(lecturaSim(nivel, vel)); if (nivel > CRITICO_SIM + 5) reiniciar(); };
   paso(); setInterval(paso, 1000);
 } else {
+  net(); setInterval(net, 5000);
   const conectar = () => {
     const ws = new WebSocket('ws://' + location.host + '/ws');
     ws.onmessage = (e) => { try { recibir(JSON.parse(e.data)); } catch (_) { /* paquete roto: se ignora */ } };

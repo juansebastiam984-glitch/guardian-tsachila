@@ -17,6 +17,7 @@
 const int LED_VERDE = 25, LED_AMARILLO = 26, LED_ROJO = 27, ALARMA = 23;   // ALARMA: piezo directo al pin y a GND
 const bool PIEZO_PASIVO = true;   // true: piezo que necesita tono (lo normal en un disco suelto); false: zumbador activo (suena con solo 3 V)
 const int TONO_HZ = 2500;
+const int BOTON_INTERNET = 33;   // pulsador opcional entre este pin y GND: apaga/enciende el internet (el panel solo muestra el estado)
 const unsigned long TELEGRAM_CADA_MS = 2000;
 const unsigned long DATO_VIEJO_MS = 5000;    // sin paquetes durante este tiempo = nodo sin señal
 
@@ -27,6 +28,7 @@ WiFiMulti wifiMulti;
 QueueHandle_t ultimoDato;                    // largo 1 con overwrite: siempre el JSON más reciente
 volatile unsigned long ultimoMs = 0;
 volatile unsigned long paquetes = 0;         // cuenta de paquetes: el loop los reenvía al panel (no se toca el WebSocket desde el callback)
+volatile bool internetActivo = true;         // false: el gateway suelta el Wi-Fi de internet (el panel, LED y alarma siguen)
 volatile bool avisos = false;                // lecturas cada 2 s: apagadas por defecto; /sigue las activa. Los avisos por cambio de estado siempre salen
 
 AsyncWebServer servidor(80);
@@ -178,6 +180,11 @@ void tareaRed(void*) {
   char buf[200];
   for (;;) {
     vTaskDelay(200 / portTICK_PERIOD_MS);
+    if (!internetActivo) {   // apagado a mano: soltar la red y no buscar
+      if (WiFi.status() == WL_CONNECTED) { WiFi.disconnect(); Serial.println("Internet APAGADO a mano"); }
+      ipAnunciada = ""; ultBusqueda = 0;
+      continue;
+    }
     // Sin red: buscar al arrancar y luego solo cada 60 s. Escanear mueve la radio de canal y corta el panel y ESP-NOW.
     if (WiFi.status() != WL_CONNECTED && ultBusqueda && millis() - ultBusqueda < 60000) { ipAnunciada = ""; continue; }
     if (WiFi.status() != WL_CONNECTED) ultBusqueda = millis();
@@ -206,8 +213,10 @@ void setup() {
   // Lo primero: salidas en bajo, para que el pin de la alarma no quede flotando.
   for (int p : {LED_VERDE, LED_AMARILLO, LED_ROJO, ALARMA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   Serial.begin(115200);
+  pinMode(BOTON_INTERNET, INPUT_PULLUP);
   ultimoDato = xQueueCreate(1, 200);
   WiFi.mode(WIFI_AP_STA);
+  WiFi.setAutoReconnect(false);   // solo se reconecta la tarea de red, para poder apagarlo a mano
   WiFi.softAP("Guardian-Tsachila", "rio12345");   // red propia: el panel se ve en http://192.168.4.1 aunque no haya internet
   for (const Red& r : REDES) wifiMulti.addAP(r.ssid, r.pass);
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW: fallo al iniciar");
@@ -217,6 +226,9 @@ void setup() {
     if (t == WS_EVT_CONNECT && xQueuePeek(ultimoDato, buf, 0)) c->text(buf);   // el que entra ve el último dato
   });
   servidor.addHandler(&ws);
+  servidor.on("/internet", HTTP_GET, [](AsyncWebServerRequest* r) {   // solo informa; el control es el pulsador físico
+    r->send(200, "application/json", String("{\"internet\":") + (internetActivo ? "true" : "false") + ",\"conectado\":" + (WiFi.status() == WL_CONNECTED ? "true" : "false") + "}");
+  });
   servidor.on("/", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/html", WEB_INDEX); });
   servidor.begin();
   xTaskCreatePinnedToCore(tareaRed, "red", 20480, nullptr, 1, nullptr, 0);
@@ -250,10 +262,14 @@ void loop() {
     if (xQueuePeek(ultimoDato, buf, 0)) ws.textAll(buf);
   }
   ws.cleanupClients();
+  static bool botonAntes = true; static unsigned long botonMs = 0;
+  bool boton = digitalRead(BOTON_INTERNET);
+  if (!boton && botonAntes && millis() - botonMs > 300) { botonMs = millis(); internetActivo = !internetActivo; }   // flanco de bajada con antirrebote
+  botonAntes = boton;
   delay(50);
   if (millis() - t < 5000) return;
   t = millis();
   Serial.printf("=== GATEWAY | MAC %s | canal %d | wifi %s | panel http://%s | nodo %s ===\n", WiFi.macAddress().c_str(), WiFi.channel(),
-                WiFi.status() == WL_CONNECTED ? (WiFi.SSID() + " " + WiFi.localIP().toString()).c_str() : "sin conexion", WiFi.softAPIP().toString().c_str(),
+                WiFi.status() == WL_CONNECTED ? (WiFi.SSID() + " " + WiFi.localIP().toString()).c_str() : (internetActivo ? "sin conexion" : "internet APAGADO"), WiFi.softAPIP().toString().c_str(),
                 ultimoMs && millis() - ultimoMs < DATO_VIEJO_MS ? "recibiendo" : "sin senal");
 }

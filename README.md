@@ -8,7 +8,14 @@ Las comunidades junto a los ríos se enteran de una crecida cuando ya es tarde, 
 ## Solución
 Un vigilante de ríos barato: mide el nivel del agua, calcula qué tan rápido sube y **cuánto tiempo falta para llegar al nivel crítico**. Avisa con LED, alarma y un panel web local (sin internet). Si hay internet, además avisa por Telegram con un mensaje en lenguaje sencillo redactado por un LLM.
 
-*(Esquema, cómo correrlo y pruebas: se completan durante el evento.)*
+Esquema de conexiones: [docs/esquema.md](docs/esquema.md). Pruebas: [docs/pruebas.md](docs/pruebas.md).
+
+## Cómo correrlo
+- **Nodo:** `arduino-cli compile -u -p /dev/ttyUSB0 -b esp32:esp32:esp32 firmware/nodo` (ajustar `ALTURA_SENSOR_CM` y `NIVEL_CRITICO_CM` en el sitio).
+- **Gateway:** copiar `firmware/gateway/secrets.example.h` a `secrets.h`, rellenarlo y subir `firmware/gateway`.
+- **Prueba del cálculo en el PC:** `g++ -I firmware/nodo tests/calculo_test.cpp -o /tmp/calculo_test && /tmp/calculo_test`
+
+*(El panel web y el aviso del LLM se añaden durante el evento.)*
 
 ## Qué trajimos / Qué construimos
 **Qué trajimos (declarado):**
